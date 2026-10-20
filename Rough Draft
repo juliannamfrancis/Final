@@ -1,0 +1,51 @@
+function[missing,dayMax,note] = shiftReports(employee,campus,date,shift,comments,clean)
+clc;
+[file, path] = uigetfile('*.csv', 'Select Gym Shift Reports');
+
+if isequal(file, 0)
+    disp('No file selected.');
+    missing = [];
+    dayMax = [];
+    note = [];
+    return;
+end
+
+data = readtable(fullfile(path, file));
+
+% Select records for the requested date
+data.date = datetime(data.date);
+date = datetime(date);
+
+today = data(data.date == date, :);
+
+% 1. Find the employee who cleaned the most machines
+today.machineCount = zeros(height(today), 1);
+
+for i = 1:height(today)
+    machines = split(string(today.clean(i)), ',');
+    machines = strtrim(machines);
+    machines(machines == "") = [];
+
+    today.machineCount(i) = numel(unique(machines));
+end
+
+totals = groupsummary(today, 'employee', ...
+    'sum', 'machineCount');
+
+if isempty(totals)
+    dayMax = table();
+else
+    maxCount = max(totals.sum_machineCount);
+    dayMax = totals(totals.sum_machineCount == maxCount, :);
+end
+
+% 2. Return all comments
+note = today(strlength(strtrim(string(today.comments))) > 0, ...
+    {'employee', 'campus', 'shift', 'comments'});
+
+% 3. Find incomplete submissions
+missing = today( ...
+    strlength(strtrim(string(today.shift))) == 0 | ...
+    strlength(strtrim(string(today.clean))) == 0, :);
+
+end
