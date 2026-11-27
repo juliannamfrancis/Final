@@ -1,0 +1,31 @@
+function data = importShiftReport(inputFile)
+    
+%Import Qualtrics Excel File
+    opts = detectImportOptions(inputFile, ...
+        'VariableNamingRule', 'preserve');
+    rawData = readtable(inputFile, opts);
+    
+%Extract Submission Dates
+    submissionDates = rawData.("RecordedDate");
+    
+%Select Only Relevant Columns
+    qualtricsColumns = {'Name','Campus','Day','ESRC Mon - Thu', ...
+        'ESRC Fri','ESRC Sat','ESRC Sun','HSC Mon - Thu','HSC Fri', ...
+        'Yes/No','Comment'};
+    data = rawData(:, qualtricsColumns);
+   
+%Rename Columns
+    data.Properties.VariableNames = {'Name','Campus','Day','ESRCMon_Thu',...
+        'ESRCFri','ESRCSat','ESRCSun','HSCMon_Thu','HSCFri','Yes_No', ...
+        'Comment'};
+    
+%Assign Submission Dates as Row Names
+        if isdatetime(submissionDates)
+            dateNames = cellstr(string(submissionDates, ...
+                'yyyy-MM-dd HH:mm:ss'));
+        else
+            dateNames = cellstr(string(submissionDates));
+        end
+    dateNames = matlab.lang.makeUniqueStrings(dateNames);
+    data.Properties.RowNames = dateNames;
+end
