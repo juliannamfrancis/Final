@@ -1,0 +1,27 @@
+%FILE IMPORT
+data = importShiftReport("/");
+disp(data)
+
+
+%Generates checkMissingShifts.m function to find shift discrepancies.
+shiftOutput = evalc('[missingShifts, repeatedShifts] = checkMissingShifts(data);');
+
+%Finds nonempty comment cells with associated commenter to output message.
+comments = strtrim(string(data.Comment));
+names = string(data.Name);
+commentMask = ~ismissing(comments) & strlength(comments) > 0;
+totalComments = sum(commentMask);
+commentsOutput = sprintf('\n========== COMMENTS ==========\n');
+commentsOutput = [commentsOutput, sprintf('Total Comments: %d\n\n', totalComments)];
+if totalComments == 0
+    commentsOutput = [commentsOutput, 'No comments were made!', newline];
+else
+    for i = find(commentMask)
+        commentsOutput = [commentsOutput, ...
+            sprintf('%s made the comment %s\n', names(i), comments(i))];
+    end
+end
+
+%FILE OUTPUT
+fprintf('%s', shiftOutput);
+fprintf('%s', commentsOutput);
