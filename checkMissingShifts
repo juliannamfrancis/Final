@@ -1,0 +1,116 @@
+function [missingShifts, repeatedShifts] = checkMissingShifts(data)
+
+%Confirm Input Is a Table
+    if ~istable(data)
+        error('Input must be a table. Run importShiftReport first.');
+    end
+    requiredColumns = {'Day','ESRCMon_Thu','ESRCFri', ...
+        'ESRCSat','ESRCSun','HSCMon_Thu','HSCFri'};
+    if ~all(ismember(requiredColumns, data.Properties.VariableNames))
+        error('The input table is missing one or more required columns.');
+    end
+
+%Create Column Vectors to define sets with correctly associated days,
+% times, and shifts. 
+    ESRCMonThu = ["5:15am-7:15am","7am-9am","8:45am-10:45am",...
+        "10:30am-12:30pm","12:15pm-2:15pm","2pm-4pm","3:45pm-5:45pm",...
+        "5pm-7pm","5:30pm-7:30pm","7:15pm-9:15pm"];
+    HSCMonThu = ["4:45am-6:45am","5:15pm-7:15pm"];
+    ESRCFri = ["5:15am-7:15am","7am-9am","8:45am-10:45am",...
+        "10:30am-12:30pm","12:15pm-2:15pm","2pm-4pm","3:45pm-5:45pm",...
+        "5pm-7pm","6:15pm-8:15pm"];
+    HSCFri = ["4:45am-6:45am","4:15pm-6:15pm"];
+    Sat = ["8:45am-10:45am","10:30am-12:30pm","12:15pm-2:15pm",...
+        "2pm-4pm","3:45pm-6:15pm"];
+    Sun = ["12:45pm-2:45pm","2:30pm-4:30pm","4:15pm-6:15pm","6pm-8pm",...
+        "7:45pm-9:45pm","9:15pm-11:15pm"];
+
+%Create Checks to define what sets should be compared.
+    checks(1) = struct('dayGroup','Mon-Thu','days',{{'Monday','Tuesday',...
+        'Wednesday','Thursday'}},'column','ESRCMon_Thu','expected',...
+        ESRCMonThu,'campus','ESRC');
+    checks(2) = struct('dayGroup','Mon-Thu','days',{{'Monday','Tuesday',...
+        'Wednesday','Thursday'}},'column','HSCMon_Thu','expected',...
+        HSCMonThu,'campus','HSC');
+    checks(3) = struct('dayGroup','Friday','days',{{'Friday'}},'column',...
+        'ESRCFri','expected',ESRCFri,'campus','ESRC');
+    checks(4) = struct('dayGroup','Friday','days',{{'Friday'}},'column',...
+        'HSCFri','expected',HSCFri,'campus','HSC');
+    checks(5) = struct('dayGroup','Saturday','days',{{'Saturday'}},...
+        'column','ESRCSat','expected',Sat,'campus','ESRC');
+    checks(6) = struct('dayGroup','Sunday','days',{{'Sunday'}},'column',...
+        'ESRCSun','expected',Sun,'campus','ESRC');
+%Create Empty Column Vectors to create sets denoting discrepancies.
+    missingDay = strings(0,1);
+    missingCampus = strings(0,1);
+    missingTime = strings(0,1);
+    repeatedDay = strings(0,1);
+    repeatedCampus = strings(0,1);
+    repeatedTime = strings(0,1);
+    repeatedCount = zeros(0,1);
+
+%Allocate data to respective column vectors by associating days and
+% campuses. This identifies which data to actually analyze.
+    dayValues = lower(strtrim(string(data.Day)));
+    for k = 1:numel(checks)
+        dayGroup = checks(k).dayGroup;
+        applicableDays = lower(string(checks(k).days));
+        columnName = checks(k).column;
+        expectedShifts = checks(k).expected;
+        campusName = checks(k).campus;
+%Finds chosen data on Excel file.
+        dayMask = ismember(dayValues, lower(string(checks(k).days))) & ...
+ strcmpi(strtrim(string(data.Campus)),checks(k).campus);
+        selectedRows = find(dayMask);
+        if isempty(selectedRows)
+            continue;
+        end
+        observedShifts = strings(0,1);
+        for r = selectedRows'
+            rawValue = data.(checks(k).column)(r);
+            if iscell(rawValue)
+                rawValue = rawValue{1};
+            end
+           observedShifts(end+1,1) = string(rawValue);
+        end
+
+%Compare Expected and Observed Shifts
+        for j = 1:length(expectedShifts)
+            expected = lower(regexprep(string(expectedShifts(j)), '\s+', ''));
+            observed = lower(regexprep(observedShifts, '\s+', ''));
+            count = sum(observed == expected);
+            if count == 0
+                missingDay(end+1,1) = string(dayGroup);
+                missingCampus(end+1,1) = string(campusName);
+                missingTime(end+1,1) = expectedShifts(j);
+            elseif count > 1
+                repeatedDay(end+1,1) = string(dayGroup);
+                repeatedTime(end+1,1) = expectedShifts(j);
+                repeatedCount(end+1,1) = count;
+                repeatedCampus(end+1,1) = string(campusName);
+            end
+        end
+    end
+
+
+%Create Results Tables
+    missingShifts = table(missingDay, missingCampus, missingTime, ...
+        'VariableNames', {'Day','Campus','MissingShift'});
+    repeatedShifts = table(repeatedDay, repeatedCampus, ...
+        repeatedTime, repeatedCount, ...
+        'VariableNames', {'Day','Campus','RepeatedShift','Occurrences'});
+
+%Export Results via table.
+    fprintf('\n========== MISSING SHIFTS ==========\n');
+    if isempty(missingShifts)
+        fprintf('No shifts were missed!\n');
+    else
+        disp(missingShifts);
+    end
+    fprintf('\n========== REPEATED SHIFTS ==========\n');
+    if isempty(repeatedShifts)
+        fprintf('No shifts were repeated!\n');
+    else
+        disp(repeatedShifts);
+    end
+end
